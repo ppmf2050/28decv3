@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parth Fintech Enterprise — Business Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .print-break { page-break-inside: avoid; }
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.4); border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200">
+  <div class="flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 transform -translate-x-full md:translate-x-0 md:static bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-indigo-700 dark:text-indigo-400">Parth Fintech</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Enterprise Dashboard • Demo v1</p>
+        </div>
+        <button id="closeSidebar" class="md:hidden p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Role Switcher -->
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Active Role (Demo)</label>
+        <select id="roleSwitcher" class="w-full text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="Owner">Owner (Full Access)</option>
+          <option value="Sales">Sales Head</option>
+          <option value="Marketing">Marketing Head</option>
+          <option value="Finance">Finance Head</option>
+          <option value="Operations">Operations Head</option>
+          <option value="HR">HR Head</option>
+        </select>
+      </div>
+
+      <!-- Navigation -->
+      <nav id="navLinks" class="flex-1 overflow-y-auto p-3 space-y-1 scrollbar-thin"></nav>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-medium mb-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Sample Data
+        </span>
+        <p>Edits persist in browser <code>localStorage</code>. Reset anytime from the Data tab.</p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+      <!-- Header -->
+      <header class="no-print bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button id="openSidebar" class="md:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 id="pageTitle" class="text-lg font-semibold leading-tight">Executive Home</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">FY 2026–27 • Last 12 months (Sample Dataset)</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="dateFilter" class="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5">
+            <option value="12">Last 12 Months</option>
+            <option value="6">Last 6 Months</option>
+            <option value="3">Last 3 Months</option>
+            <option value="1">Current Month</option>
+          </select>
+          <select id="clientFilter" class="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5">
+            <option value="All">All Clients</option>
+          </select>
+          <button id="exportExcelBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
+          </button>
+          <button id="exportPdfBtn" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> PDF
+          </button>
+          <button id="themeToggle" class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800" title="Toggle Dark Mode">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace -->
+      <main id="appContent" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 scrollbar-thin"></main>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium text-white bg-slate-900 dark:bg-indigo-600"></div>
+
+  <script>
+    // ---------- UTILITIES ----------
+    function formatINR(val) {
+      const num = Number(val) || 0;
+      const abs = Math.abs(num);
+      const sign = num < 0 ? '-' : '';
+      if (abs >= 1e7) return `${sign}₹${(abs / 1e7).toFixed(2)} Cr`;
+      if (abs >= 1e5) return `${sign}₹${(abs / 1e5).toFixed(2)} L`;
+      return `${sign}₹${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+    }
+
+    function formatPct(val) {
+      return `${(Number(val) * 100).toFixed(1)}%`;
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium text-white ${isError ? 'bg-rose-600' : 'bg-slate-900 dark:bg-indigo-600'}`;
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // Status helper: amber within 10%, red beyond; reverse for costs
+    function getStatus(actual, target, isCost = false) {
+      if (!target || target === 0) return { label: 'On Track', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', dot: 'bg-emerald-500' };
+      const ratio = isCost ? (target - actual) / target : (actual - target) / target;
+      if (ratio >= 0) return { label: 'Green', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', dot: 'bg-emerald-500' };
+      if (ratio >= -0.10) return { label: 'Amber', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', dot: 'bg-amber-500' };
+      return { label: 'Red', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300', dot: 'bg-rose-500' };
+    }
+
+    // ---------- DEFAULT SAMPLE DATA (12 MONTHS) ----------
+    const STORAGE_KEY = 'parth_fintech_dashboard_v1';
+
+    const DEFAULT_DATA = {
+      months: ['Jan 26','Feb 26','Mar 26','Apr 26','May 26','Jun 26','Jul 26','Aug 26','Sep 26','Oct 26','Nov 26','Dec 26'],
+      monthly: [
+        { month:'Jan 26', revenue:3200000, expenses:2450000, cashIn:3050000, cashOut:2380000, cashBalance:4800000, leads:88, mktLeads:62, mktSpend:210000, dealsWon:14, billableHrs:3420, availHrs:4400, headcount:30, salaryCost:1450000, itemsDelivered:28, itemsOnTime:25 },
+        { month:'Feb 26', revenue:3450000, expenses:2520000, cashIn:3300000, cashOut:2490000, cashBalance:5610000, leads:94, mktLeads:68, mktSpend:225000, dealsWon:16, billableHrs:3510, availHrs:4400, headcount:30, salaryCost:1450000, itemsDelivered:30, itemsOnTime:27 },
+        { month:'Mar 26', revenue:3800000, expenses:2710000, cashIn:3620000, cashOut:2650000, cashBalance:6580000, leads:102, mktLeads:74, mktSpend:240000, dealsWon:18, billableHrs:3680, availHrs:4550, headcount:31, salaryCost:1510000, itemsDelivered:33, itemsOnTime:30 },
+        { month:'Apr 26', revenue:3550000, expenses:2600000, cashIn:3400000, cashOut:2550000, cashBalance:7430000, leads:91, mktLeads:65, mktSpend:215000, dealsWon:15, billableHrs:3490, availHrs:4550, headcount:31, salaryCost:1510000, itemsDelivered:29, itemsOnTime:26 },
+        { month:'May 26', revenue:3900000, expenses:2810000, cashIn:3750000, cashOut:2780000, cashBalance:8400000, leads:108, mktLeads:78, mktSpend:255000, dealsWon:19, billableHrs:3790, availHrs:4700, headcount:32, salaryCost:1560000, itemsDelivered:34, itemsOnTime:31 },
+        { month:'Jun 26', revenue:4100000, expenses:2920000, cashIn:3920000, cashOut:2890000, cashBalance:9430000, leads:114, mktLeads:82, mktSpend:260000, dealsWon:20, billableHrs:3880, availHrs:4700, headcount:32, salaryCost:1560000, itemsDelivered:35, itemsOnTime:32 },
+        { month:'Jul 26', revenue:3950000, expenses:2890000, cashIn:3800000, cashOut:2860000, cashBalance:10370000, leads:105, mktLeads:75, mktSpend:250000, dealsWon:17, billableHrs:3720, availHrs:4850, headcount:33, salaryCost:1620000, itemsDelivered:32, itemsOnTime:28 },
+        { month:'Aug 26', revenue:4250000, expenses:3050000, cashIn:4100000, cashOut:2990000, cashBalance:11480000, leads:118, mktLeads:84, mktSpend:270000, dealsWon:21, billableHrs:3960, availHrs:4850, headcount:33, salaryCost:1620000, itemsDelivered:36, itemsOnTime:33 },
+        { month:'Sep 26', revenue:4400000, expenses:3120000, cashIn:4180000, cashOut:3080000, cashBalance:12580000, leads:122, mktLeads:86, mktSpend:275000, dealsWon:22, billableHrs:4050, availHrs:5000, headcount:34, salaryCost:1680000, itemsDelivered:38, itemsOnTime:35 },
+        { month:'Oct 26', revenue:4650000, expenses:3320000, cashIn:4400000, cashOut:3280000, cashBalance:13700000, leads:130, mktLeads:91, mktSpend:290000, dealsWon:23, billableHrs:4180, availHrs:5000, headcount:34, salaryCost:1680000, itemsDelivered:40, itemsOnTime:36 },
+        { month:'Nov 26', revenue:4350000, expenses:3290000, cashIn:4120000, cashOut:3240000, cashBalance:14580000, leads:115, mktLeads:80, mktSpend:285000, dealsWon:18, billableHrs:3810, availHrs:5150, headcount:35, salaryCost:1740000, itemsDelivered:36, itemsOnTime:31 },
+        { month:'Dec 26', revenue:4820000, expenses:3480000, cashIn:4600000, cashOut:3420000, cashBalance:15760000, leads:134, mktLeads:94, mktSpend:295000, dealsWon:24, billableHrs:4020, availHrs:5150, headcount:35, salaryCost:1740000, itemsDelivered:41, itemsOnTime:37 },
+      ],
+      targets: {
+        revenue: 5000000,
+        cashBalance: 15000000,
+        receivables: 2500000,
+        profitMargin: 0.28,
+        utilisation: 0.80,
+        cpl: 3000,
+        onTimeDelivery: 0.92
+      },
+      receivablesAgeing: { '0-30': 1420000, '31-60': 780000, '61-90': 410000, '90+': 290000 },
+      clients: [
+        { name:'Apex Capital Advisors', revenue:11800000, overdue:290000, status:'Active' },
+        { name:'Vanguard Wealth India', revenue:9400000, overdue:0, status:'Active' },
+        { name:'NexGen Payments Ltd', revenue:8200000, overdue:410000, status:'Active' },
+        { name:'Horizon FinServe', revenue:6900000, overdue:0, status:'Active' },
+        { name:'Bharat Microfinance', revenue:5600000, overdue:180000, status:'Active' }
+      ],
+      salespeople: [
+        { name:'Rohan Mehta', revenue:15600000, leads:410, dealsWon:72 },
+        { name:'Ananya Iyer', revenue:13200000, leads:380, dealsWon:61 },
+        { name:'Kabir Deshmukh', revenue:11400000, leads:320, dealsWon:50 },
+        { name:'Neha Kulkarni', revenue:8220000, leads:221, dealsWon:44 }
+      ],
+      pipeline: [
+        { stage:'Discovery', count:28, value:8400000 },
+        { stage:'Proposal', count:19, value:7100000 },
+        { stage:'Negotiation', count:11, value:5300000 },
+        { stage:'Closing', count:6, value:2950000 }
+      ],
+      marketingChannels: [
+        { channel:'LinkedIn Ads', spend:1240000, leads:360 },
+        { channel:'Google Search', spend:980000, leads:295 },
+        { channel:'Webinars & Events', spend:520000, leads:170 },
+        { channel:'Organic / SEO', spend:315000, leads:129 }
+      ],
+      projects: [
+        { name:'UPI Reconciliation Engine', client:'NexGen Payments Ltd', status:'In Progress', revenue:4800000, cost:3100000, complaints:1, pending:'UAT Sign-off' },
+        { name:'KYC Automation Suite', client:'Apex Capital Advisors', status:'On Track', revenue:5200000, cost:3400000, complaints:0, pending:'API Docs' },
+        { name:'Treasury Risk Portal', client:'Vanguard Wealth India', status:'Delayed', revenue:3900000, cost:3050000, complaints:2, pending:'Load Testing' },
+        { name:'GST Billing Connector', client:'Horizon FinServe', status:'Completed', revenue:3100000, cost:2050000, complaints:0, pending:'None' }
+      ],
+      expenseBreakdown: [
+        { category:'Salaries & Benefits', budget:1850000, actual:1740000 },
+        { category:'Cloud & Infrastructure', budget:480000, actual:520000 },
+        { category:'Marketing & Ads', budget:280000, actual:295000 },
+        { category:'Office & Admin', budget:340000, actual:315000 },
+        { category:'Legal & Compliance', budget:220000, actual:210000 }
+      ]
+    };
+
+    let state = loadState();
+    let currentPage = 'home';
+    let currentRole = 'Owner';
+    let activeCharts = [];
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function destroyCharts() {
+      activeCharts.forEach(c => c.destroy());
+      activeCharts = [];
+    }
+
+    // ---------- NAVIGATION & ROLE ACCESS ----------
+    const PAGES = [
+      { id:'home', label:'Home', icon:'layout-dashboard', roles:['Owner','Sales','Marketing','Finance','Operations','HR'] },
+      { id:'sales', label:'Sales', icon:'trending-up', roles:['Owner','Sales'] },
+      { id:'marketing', label:'Marketing', icon:'megaphone', roles:['Owner','Marketing'] },
+      { id:'finance', label:'Finance', icon:'wallet', roles:['Owner','Finance'] },
+      { id:'operations', label:'Operations', icon:'briefcase', roles:['Owner','Operations'] },
+      { id:'manpower', label:'Manpower (HR)', icon:'users', roles:['Owner','HR'] },
+      { id:'targets', label:'Targets', icon:'target', roles:['Owner','Sales','Marketing','Finance','Operations','HR'] },
+      { id:'data', label:'Data', icon:'database', roles:['Owner','Sales','Marketing','Finance','Operations','HR'] }
+    ];
+
+    function renderNav() {
+      const nav = document.getElementById('navLinks');
+      nav.innerHTML = '';
+      const allowed = PAGES.filter(p => p.roles.includes(currentRole));
+      if (!allowed.some(p => p.id === currentPage)) currentPage = 'home';
+      allowed.forEach(p => {
+        const active = p.id === currentPage;
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
+          active
+            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+        }`;
+        btn.innerHTML = `<i data-lucide="${p.icon}" class="w-4 h-4"></i><span>${p.label}</span>`;
+        btn.onclick = () => {
+          currentPage = p.id;
+          renderAll();
+          document.getElementById('sidebar').classList.add('-translate-x-full');
+        };
+        nav.appendChild(btn);
+      });
+      lucide.createIcons();
+    }
+
+    function populateClientFilter() {
+      const sel = document.getElementById('clientFilter');
+      const existing = sel.value;
+      sel.innerHTML = '<option value="All">All Clients</option>' +
+        state.clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+      if ([...sel.options].some(o => o.value === existing)) sel.value = existing;
+    }
+
+    function getFilteredMonths() {
+      const count = Number(document.getElementById('dateFilter').value) || 12;
+      return state.monthly.slice(-count);
+    }
+
+    // ---------- RENDERERS ----------
+    function renderAll() {
+      destroyCharts();
+      renderNav();
+      populateClientFilter();
+      const pageMeta = PAGES.find(p => p.id === currentPage);
+      document.getElementById('pageTitle').textContent = pageMeta ? pageMeta.label : 'Dashboard';
+      const container = document.getElementById('appContent');
+      container.innerHTML = '';
+
+      if (currentPage === 'home') renderHome(container);
+      else if (currentPage === 'sales') renderSales(container);
+      else if (currentPage === 'marketing') renderMarketing(container);
+      else if (currentPage === 'finance') renderFinance(container);
+      else if (currentPage === 'operations') renderOperations(container);
+      else if (currentPage === 'manpower') renderManpower(container);
+      else if (currentPage === 'targets') renderTargets(container);
+      else if (currentPage === 'data') renderData(container);
+
+      lucide.createIcons();
+    }
+
+    function makeSparkline(canvasId, data, color) {
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+      activeCharts.push(new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.map((_, i) => i),
+          datasets: [{ data, borderColor: color, borderWidth: 2, pointRadius: 0, fill: false, tension: 0.35 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: { x: { display: false }, y: { display: false } }
+        }
+      }));
+    }
+
+    function renderHome(container) {
+      const months = getFilteredMonths();
+      const latest = months[months.length - 1];
+      const prev = months.length > 1 ? months[months.length - 2] : latest;
+
+      const totalRec = Object.values(state.receivablesAgeing).reduce((a, b) => a + b, 0);
+      const profitMargin = latest.revenue ? (latest.revenue - latest.expenses) / latest.revenue : 0;
+      const prevMargin = prev.revenue ? (prev.revenue - prev.expenses) / prev.revenue : 0;
+      const util = latest.availHrs ? latest.billableHrs / latest.availHrs : 0;
+      const prevUtil = prev.availHrs ? prev.billableHrs / prev.availHrs : 0;
+
+      const kpis = [
+        {
+          id:'spRev', title:'Revenue vs Target', value:formatINR(latest.revenue),
+          target:`Target: ${formatINR(state.targets.revenue)}`,
+          mom:`${(((latest.revenue - prev.revenue)/(prev.revenue||1))*100).toFixed(1)}% MoM`,
+          status:getStatus(latest.revenue, state.targets.revenue, false),
+          series:months.map(m => m.revenue), color:'#4f46e5'
+        },
+        {
+          id:'spCash', title:'Cash Balance', value:formatINR(latest.cashBalance),
+          target:`Target: ${formatINR(state.targets.cashBalance)}`,
+          mom:`${(((latest.cashBalance - prev.cashBalance)/(prev.cashBalance||1))*100).toFixed(1)}% MoM`,
+          status:getStatus(latest.cashBalance, state.targets.cashBalance, false),
+          series:months.map(m => m.cashBalance), color:'#059669'
+        },
+        {
+          id:'spRec', title:'Receivables', value:formatINR(totalRec),
+          target:`Limit: ${formatINR(state.targets.receivables)}`,
+          mom:`90+ days: ${formatINR(state.receivablesAgeing['90+'])}`,
+          status:getStatus(totalRec, state.targets.receivables, true),
+          series:months.map(m => totalRec * (0.85 + Math.random()*0.2)), color:'#d97706'
+        },
+        {
+          id:'spMar', title:'Profit Margin', value:formatPct(profitMargin),
+          target:`Target: ${formatPct(state.targets.profitMargin)}`,
+          mom:`${((profitMargin - prevMargin)*100).toFixed(1)} pp MoM`,
+          status:getStatus(profitMargin, state.targets.profitMargin, false),
+          series:months.map(m => (m.revenue - m.expenses) / (m.revenue || 1)), color:'#2563eb'
+        },
+        {
+          id:'spUtil', title:'Billable Utilisation', value:formatPct(util),
+          target:`Target: ${formatPct(state.targets.utilisation)}`,
+          mom:`${((util - prevUtil)*100).toFixed(1)} pp MoM`,
+          status:getStatus(util, state.targets.utilisation, false),
+          series:months.map(m => m.billableHrs / (m.availHrs || 1)), color:'#7c3aed'
+        }
+      ];
+
+      // Build alerts
+      const alerts = [];
+      if (latest.revenue < state.targets.revenue) alerts.push({ level: getStatus(latest.revenue, state.targets.revenue).label, text:`Revenue (${formatINR(latest.revenue)}) is below target (${formatINR(state.targets.revenue)}).` });
+      if (totalRec > state.targets.receivables) alerts.push({ level: getStatus(totalRec, state.targets.receivables, true).label, text:`Receivables (${formatINR(totalRec)}) exceed threshold (${formatINR(state.targets.receivables)}).` });
+      if (state.receivablesAgeing['90+'] > 0) alerts.push({ level:'Red', text:`Overdue invoices (90+ days): ${formatINR(state.receivablesAgeing['90+'])} require follow-up.` });
+      if (util < state.targets.utilisation) alerts.push({ level: getStatus(util, state.targets.utilisation).label, text:`Billable utilisation (${formatPct(util)}) is below target (${formatPct(state.targets.utilisation)}).` });
+
+      const summaryText = `Rule-based Summary (AI offline): In ${latest.month}, revenue reached ${formatINR(latest.revenue)} (${latest.revenue >= state.targets.revenue ? 'ahead of' : 'below'} the ${formatINR(state.targets.revenue)} target) with a profit margin of ${formatPct(profitMargin)}. Cash balance stands strong at ${formatINR(latest.cashBalance)}, while total receivables are ${formatINR(totalRec)} including ${formatINR(state.receivablesAgeing['90+'])} aged over 90 days. Billable utilisation is ${formatPct(util)}.`;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 print-break">
+          ${kpis.map(k => `
+            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${k.title}</p>
+                <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${k.status.cls}">
+                  <span class="w-1.5 h-1.5 rounded-full ${k.status.dot}"></span>${k.status.label}
+                </span>
+              </div>
+              <p class="text-2xl font-bold mt-2 tracking-tight">${k.value}</p>
+              <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                <span>${k.target}</span>
+                <span class="font-medium">${k.mom}</span>
+              </div>
+              <div class="h-10 mt-3"><canvas id="${k.id}"></canvas></div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Receivables Ageing -->
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm print-break">
+          <h3 class="text-sm font-semibold mb-3">Receivables Ageing Breakdown</h3>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            ${Object.entries(state.receivablesAgeing).map(([bucket, val]) => `
+              <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-3 border border-slate-200/70 dark:border-slate-700/70">
+                <p class="text-xs text-slate-500 dark:text-slate-400">${bucket} days</p>
+                <p class="text-lg font-bold mt-0.5">${formatINR(val)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 print-break">
+          <!-- Alerts -->
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <h3 class="text-sm font-semibold mb-3 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500"></i> Active Alerts (${alerts.length})</h3>
+            <ul class="space-y-2 text-sm">
+              ${alerts.length ? alerts.map(a => `
+                <li class="flex items-start gap-2.5 p-2.5 rounded-lg border ${a.level === 'Red' ? 'bg-rose-50 border-rose-200 dark:bg-rose-950/30 dark:border-rose-900' : 'bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-900'}">
+                  <span class="mt-1.5 w-2 h-2 rounded-full shrink-0 ${a.level === 'Red' ? 'bg-rose-500' : 'bg-amber-500'}"></span>
+                  <span>${a.text}</span>
+                </li>
+              `).join('') : '<li class="text-emerald-600 text-sm">All KPIs are currently on target.</li>'}
+            </ul>
+          </div>
+
+          <!-- Summary & Ask Your Data -->
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col gap-3">
+            <div>
+              <h3 class="text-sm font-semibold mb-1.5">Monthly Summary (Rule-Based)</h3>
+              <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">${summaryText}</p>
+            </div>
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+              <label class="block text-xs font-semibold mb-1.5">Ask Your Data</label>
+              <div class="flex gap-2">
+                <input id="askInput" type="text" placeholder="e.g. What is our profit margin? or top client?" class="flex-1 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button id="askBtn" class="px-3 py-2 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Ask</button>
+              </div>
+              <p id="askAnswer" class="mt-2 text-xs text-slate-600 dark:text-slate-300 hidden"></p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      kpis.forEach(k => makeSparkline(k.id, k.series, k.color));
+
+      document.getElementById('askBtn').onclick = () => {
+        const q = (document.getElementById('askInput').value || '').toLowerCase();
+        const out = document.getElementById('askAnswer');
+        out.classList.remove('hidden');
+        if (q.includes('margin') || q.includes('profit')) out.textContent = `Current month profit margin is ${formatPct(profitMargin)} (Target: ${formatPct(state.targets.profitMargin)}).`;
+        else if (q.includes('cash')) out.textContent = `Current cash balance is ${formatINR(latest.cashBalance)}.`;
+        else if (q.includes('receivable') || q.includes('overdue')) out.textContent = `Total receivables are ${formatINR(totalRec)}, with ${formatINR(state.receivablesAgeing['90+'])} overdue beyond 90 days.`;
+        else if (q.includes('client')) {
+          const top = [...state.clients].sort((a,b) => b.revenue - a.revenue)[0];
+          out.textContent = `Top client by revenue is ${top.name} (${formatINR(top.revenue)}).`;
+        } else if (q.includes('util')) out.textContent = `Billable utilisation for ${latest.month} is ${formatPct(util)}.`;
+        else out.textContent = `Latest month (${latest.month}): Revenue ${formatINR(latest.revenue)}, Expenses ${formatINR(latest.expenses)}, Margin ${formatPct(profitMargin)}, Cash ${formatINR(latest.cashBalance)}.`;
+      };
+    }
+
+    function renderSales(container) {
+      const months = getFilteredMonths();
+      const totalRev = months.reduce((a, m) => a + m.revenue, 0);
+      const totalLeads = months.reduce((a, m) => a + m.leads, 0);
+      const totalWon = months.reduce((a, m) => a + m.dealsWon, 0);
+      const convRate = totalLeads ? totalWon / totalLeads : 0;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Total Revenue (Period)</p><p class="text-2xl font-bold mt-1">${formatINR(totalRev)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Total Leads / Deals Won</p><p class="text-2xl font-bold mt-1">${totalLeads} / ${totalWon}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Conversion Rate (Deals Won / Leads)</p><p class="text-2xl font-bold mt-1">${formatPct(convRate)}</p></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><h3 class="text-sm font-semibold mb-3">Revenue vs Target</h3><div class="h-64"><canvas id="salesChart"></canvas></div></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><h3 class="text-sm font-semibold mb-3">Pipeline by Stage</h3><div class="h-64"><canvas id="pipelineChart"></canvas></div></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 overflow-x-auto">
+            <h3 class="text-sm font-semibold mb-3">Top Clients</h3>
+            <table class="w-full text-xs text-left">
+              <thead class="border-b border-slate-200 dark:border-slate-700 text-slate-500"><tr><th class="py-2">Client</th><th class="py-2 text-right">Revenue</th><th class="py-2 text-right">Overdue</th></tr></thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${state.clients.map(c => `<tr><td class="py-2 font-medium">${c.name}</td><td class="py-2 text-right">${formatINR(c.revenue)}</td><td class="py-2 text-right ${c.overdue>0?'text-rose-600 font-semibold':''}">${formatINR(c.overdue)}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 overflow-x-auto">
+            <h3 class="text-sm font-semibold mb-3">Performance by Salesperson</h3>
+            <table class="w-full text-xs text-left">
+              <thead class="border-b border-slate-200 dark:border-slate-700 text-slate-500"><tr><th class="py-2">Name</th><th class="py-2 text-right">Revenue</th><th class="py-2 text-right">Deals</th><th class="py-2 text-right">Conv.</th></tr></thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${state.salespeople.map(s => `<tr><td class="py-2 font-medium">${s.name}</td><td class="py-2 text-right">${formatINR(s.revenue)}</td><td class="py-2 text-right">${s.dealsWon}</td><td class="py-2 text-right">${formatPct(s.dealsWon/(s.leads||1))}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      activeCharts.push(new Chart(document.getElementById('salesChart'), {
+        type: 'bar',
+        data: {
+          labels: months.map(m => m.month),
+          datasets: [
+            { label: 'Revenue', data: months.map(m => m.revenue), backgroundColor: '#4f46e5', borderRadius: 4 },
+            { label: 'Target', data: months.map(() => state.targets.revenue), type: 'line', borderColor: '#f59e0b', borderDash: [5,5], pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+
+      activeCharts.push(new Chart(document.getElementById('pipelineChart'), {
+        type: 'bar',
+        data: {
+          labels: state.pipeline.map(p => p.stage),
+          datasets: [{ label: 'Pipeline Value (₹)', data: state.pipeline.map(p => p.value), backgroundColor: ['#6366f1','#8b5cf6','#06b6d4','#10b981'], borderRadius: 4 }]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+      }));
+    }
+
+    function renderMarketing(container) {
+      const totalSpend = state.marketingChannels.reduce((a, c) => a + c.spend, 0);
+      const totalLeads = state.marketingChannels.reduce((a, c) => a + c.leads, 0);
+      const cpl = totalLeads ? totalSpend / totalLeads : 0;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Total Marketing Spend</p><p class="text-2xl font-bold mt-1">${formatINR(totalSpend)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Marketing Leads</p><p class="text-2xl font-bold mt-1">${totalLeads}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Cost per Lead (Spend / Mkt Leads)</p><p class="text-2xl font-bold mt-1">${formatINR(cpl)}</p></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><h3 class="text-sm font-semibold mb-3">Spend by Channel</h3><div class="h-64"><canvas id="mktSpendChart"></canvas></div></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><h3 class="text-sm font-semibold mb-3">Leads by Channel</h3><div class="h-64"><canvas id="mktLeadsChart"></canvas></div></div>
+        </div>
+      `;
+
+      activeCharts.push(new Chart(document.getElementById('mktSpendChart'), {
+        type: 'doughnut',
+        data: { labels: state.marketingChannels.map(c => c.channel), datasets: [{ data: state.marketingChannels.map(c => c.spend), backgroundColor: ['#4f46e5','#0ea5e9','#10b981','#f59e0b'] }] },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+
+      activeCharts.push(new Chart(document.getElementById('mktLeadsChart'), {
+        type: 'bar',
+        data: { labels: state.marketingChannels.map(c => c.channel), datasets: [{ label: 'Leads', data: state.marketingChannels.map(c => c.leads), backgroundColor: '#10b981', borderRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+    }
+
+    function renderFinance(container) {
+      const months = getFilteredMonths();
+      const rev = months.reduce((a, m) => a + m.revenue, 0);
+      const exp = months.reduce((a, m) => a + m.expenses, 0);
+      const profit = rev - exp;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Revenue</p><p class="text-xl font-bold mt-1">${formatINR(rev)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Expenses</p><p class="text-xl font-bold mt-1">${formatINR(exp)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Profit</p><p class="text-xl font-bold mt-1 text-emerald-600">${formatINR(profit)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Profit Margin</p><p class="text-xl font-bold mt-1">${formatPct(rev ? profit/rev : 0)}</p></div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><h3 class="text-sm font-semibold mb-3">Cash In vs Cash Out</h3><div class="h-64"><canvas id="cashFlowChart"></canvas></div></div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 overflow-x-auto">
+          <h3 class="text-sm font-semibold mb-3">Monthly Expenses vs Budget</h3>
+          <table class="w-full text-xs text-left">
+            <thead class="border-b border-slate-200 dark:border-slate-700 text-slate-500"><tr><th class="py-2">Category</th><th class="py-2 text-right">Budget</th><th class="py-2 text-right">Actual</th><th class="py-2 text-right">Status</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${state.expenseBreakdown.map(e => {
+                const st = getStatus(e.actual, e.budget, true);
+                return `<tr><td class="py-2 font-medium">${e.category}</td><td class="py-2 text-right">${formatINR(e.budget)}</td><td class="py-2 text-right">${formatINR(e.actual)}</td><td class="py-2 text-right"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.cls}">${st.label}</span></td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      activeCharts.push(new Chart(document.getElementById('cashFlowChart'), {
+        type: 'bar',
+        data: {
+          labels: months.map(m => m.month),
+          datasets: [
+            { label: 'Cash In', data: months.map(m => m.cashIn), backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Cash Out', data: months.map(m => m.cashOut), backgroundColor: '#ef4444', borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+    }
+
+    function renderOperations(container) {
+      const months = getFilteredMonths();
+      const del = months.reduce((a, m) => a + m.itemsDelivered, 0);
+      const onTime = months.reduce((a, m) => a + m.itemsOnTime, 0);
+      const otd = del ? onTime / del : 0;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">On-Time Delivery</p><p class="text-2xl font-bold mt-1">${formatPct(otd)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Active Projects</p><p class="text-2xl font-bold mt-1">${state.projects.length}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Open Complaints</p><p class="text-2xl font-bold mt-1">${state.projects.reduce((a,p)=>a+p.complaints,0)}</p></div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 overflow-x-auto">
+          <h3 class="text-sm font-semibold mb-3">Project Portfolio & ROI</h3>
+          <table class="w-full text-xs text-left">
+            <thead class="border-b border-slate-200 dark:border-slate-700 text-slate-500"><tr><th class="py-2">Project</th><th class="py-2">Client</th><th class="py-2">Status</th><th class="py-2 text-right">Revenue</th><th class="py-2 text-right">Cost</th><th class="py-2 text-right">ROI</th><th class="py-2">Pending Work</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${state.projects.map(p => {
+                const roi = p.cost ? (p.revenue - p.cost) / p.cost : 0;
+                return `<tr><td class="py-2 font-medium">${p.name}</td><td class="py-2">${p.client}</td><td class="py-2">${p.status}</td><td class="py-2 text-right">${formatINR(p.revenue)}</td><td class="py-2 text-right">${formatINR(p.cost)}</td><td class="py-2 text-right font-semibold text-emerald-600">${formatPct(roi)}</td><td class="py-2">${p.pending}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderManpower(container) {
+      const latest = state.monthly[state.monthly.length - 1];
+      const annualRev = state.monthly.reduce((a, m) => a + m.revenue, 0);
+      const avgHc = state.monthly.reduce((a, m) => a + m.headcount, 0) / state.monthly.length;
+      const revPerEmp = annualRev / (avgHc || 1);
+      const util = latest.billableHrs / (latest.availHrs || 1);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Current Headcount</p><p class="text-2xl font-bold mt-1">${latest.headcount}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Monthly Salary Cost</p><p class="text-2xl font-bold mt-1">${formatINR(latest.salaryCost)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Billable Utilisation</p><p class="text-2xl font-bold mt-1">${formatPct(util)}</p></div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><p class="text-xs text-slate-500">Revenue / Employee (LTM)</p><p class="text-2xl font-bold mt-1">${formatINR(revPerEmp)}</p></div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><h3 class="text-sm font-semibold mb-3">Headcount & Utilisation Trend</h3><div class="h-64"><canvas id="hrChart"></canvas></div></div>
+      `;
+
+      activeCharts.push(new Chart(document.getElementById('hrChart'), {
+        type: 'line',
+        data: {
+          labels: state.monthly.map(m => m.month),
+          datasets: [
+            { label: 'Utilisation %', data: state.monthly.map(m => (m.billableHrs / m.availHrs * 100).toFixed(1)), borderColor: '#7c3aed', tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+    }
+
+    function renderTargets(container) {
+      const canEdit = currentRole === 'Owner' || ['Sales','Marketing','Finance','Operations','HR'].includes(currentRole);
+      container.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 max-w-2xl">
+          <h3 class="text-base font-semibold mb-1">Monthly KPI Targets</h3>
+          <p class="text-xs text-slate-500 mb-4">Updates immediately recalculate green/amber/red status badges and alerts across the dashboard.</p>
+          <form id="targetsForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="text-xs font-medium">Revenue Target (₹)</label><input name="revenue" type="number" value="${state.targets.revenue}" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs font-medium">Cash Balance Target (₹)</label><input name="cashBalance" type="number" value="${state.targets.cashBalance}" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs font-medium">Receivables Limit (₹)</label><input name="receivables" type="number" value="${state.targets.receivables}" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs font-medium">Profit Margin Target (0–1)</label><input name="profitMargin" type="number" step="0.01" value="${state.targets.profitMargin}" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs font-medium">Billable Utilisation Target (0–1)</label><input name="utilisation" type="number" step="0.01" value="${state.targets.utilisation}" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs font-medium">Max Cost per Lead (₹)</label><input name="cpl" type="number" value="${state.targets.cpl}" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" /></div>
+            <div class="sm:col-span-2 flex items-center gap-3 pt-2">
+              <button type="submit" ${canEdit?'':'disabled'} class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">Save Targets</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      document.getElementById('targetsForm').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        Object.keys(state.targets).forEach(k => {
+          if (fd.get(k) !== null) state.targets[k] = Number(fd.get(k));
+        });
+        saveState();
+        showToast('Targets updated and saved locally.');
+        renderAll();
+      };
+    }
+
+    function renderData(container) {
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <h3 class="text-base font-semibold">Upload CSV / Excel Data</h3>
+            <p class="text-xs text-slate-500">Upload a CSV or XLSX export matching the monthly template columns (<code>month, revenue, expenses, cashIn, cashOut, cashBalance, leads, dealsWon, billableHrs, availHrs, headcount, salaryCost</code>).</p>
+            <input id="fileUpload" type="file" accept=".csv,.xlsx,.xls" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+            <div class="flex flex-wrap gap-2">
+              <button id="downloadTplBtn" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Download Excel Template</button>
+              <button id="resetDataBtn" class="px-3 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/30">Reset to Sample Data</button>
+            </div>
+            <p id="uploadStatus" class="text-xs"></p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+            <h3 class="text-base font-semibold mb-3">Quick Monthly Entry</h3>
+            <form id="manualEntryForm" class="grid grid-cols-2 gap-3 text-xs">
+              <div><label>Month</label><input name="month" required placeholder="Jan 27" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5" /></div>
+              <div><label>Revenue (₹)</label><input name="revenue" type="number" required value="5100000" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5" /></div>
+              <div><label>Expenses (₹)</label><input name="expenses" type="number" required value="3600000" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5" /></div>
+              <div><label>Cash Balance (₹)</label><input name="cashBalance" type="number" required value="16800000" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5" /></div>
+              <div><label>Leads</label><input name="leads" type="number" required value="140" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5" /></div>
+              <div><label>Deals Won</label><input name="dealsWon" type="number" required value="25" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5" /></div>
+              <div class="col-span-2"><button type="submit" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium">Add Monthly Record</button></div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('downloadTplBtn').onclick = () => {
+        const ws = XLSX.utils.json_to_sheet(state.monthly);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'MonthlyData');
+        XLSX.writeFile(wb, 'parth_fintech_template.xlsx');
+      };
+
+      document.getElementById('resetDataBtn').onclick = () => {
+        state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        saveState();
+        showToast('Sample data restored.');
+        renderAll();
+      };
+
+      document.getElementById('manualEntryForm').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const last = state.monthly[state.monthly.length - 1];
+        state.monthly.push({
+          month: fd.get('month'),
+          revenue: Number(fd.get('revenue')),
+          expenses: Number(fd.get('expenses')),
+          cashIn: Number(fd.get('revenue')) * 0.95,
+          cashOut: Number(fd.get('expenses')) * 0.98,
+          cashBalance: Number(fd.get('cashBalance')),
+          leads: Number(fd.get('leads')),
+          mktLeads: Math.round(Number(fd.get('leads')) * 0.7),
+          mktSpend: last.mktSpend,
+          dealsWon: Number(fd.get('dealsWon')),
+          billableHrs: last.billableHrs,
+          availHrs: last.availHrs,
+          headcount: last.headcount,
+          salaryCost: last.salaryCost,
+          itemsDelivered: last.itemsDelivered,
+          itemsOnTime: last.itemsOnTime
+        });
+        saveState();
+        showToast('New monthly record added!');
+        renderAll();
+      };
+
+      document.getElementById('fileUpload').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const status = document.getElementById('uploadStatus');
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const wb = XLSX.read(evt.target.result, { type: 'binary' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet);
+            const required = ['month', 'revenue', 'expenses', 'cashBalance'];
+            if (!rows.length) throw new Error('The uploaded file is empty.');
+            const missing = required.filter(c => !(c in rows[0]));
+            if (missing.length) throw new Error(`Missing required columns: ${missing.join(', ')}`);
+            state.monthly = rows.map(r => ({
+              month: String(r.month),
+              revenue: Number(r.revenue) || 0,
+              expenses: Number(r.expenses) || 0,
+              cashIn: Number(r.cashIn ?? r.revenue) || 0,
+              cashOut: Number(r.cashOut ?? r.expenses) || 0,
+              cashBalance: Number(r.cashBalance) || 0,
+              leads: Number(r.leads) || 0,
+              mktLeads: Number(r.mktLeads) || 0,
+              mktSpend: Number(r.mktSpend) || 0,
+              dealsWon: Number(r.dealsWon) || 0,
+              billableHrs: Number(r.billableHrs) || 0,
+              availHrs: Number(r.availHrs) || 1,
+              headcount: Number(r.headcount) || 1,
+              salaryCost: Number(r.salaryCost) || 0,
+              itemsDelivered: Number(r.itemsDelivered) || 0,
+              itemsOnTime: Number(r.itemsOnTime) || 0
+            }));
+            saveState();
+            status.className = 'text-xs text-emerald-600 font-medium';
+            status.textContent = `Successfully imported ${rows.length} rows.`;
+            showToast('Spreadsheet imported successfully.');
+          } catch (err) {
+            status.className = 'text-xs text-rose-600 font-medium';
+            status.textContent = `Error: ${err.message}`;
+          }
+        };
+        reader.readAsBinaryString(file);
+      };
+    }
+
+    // ---------- EVENT BINDINGS ----------
+    document.getElementById('roleSwitcher').onchange = (e) => {
+      currentRole = e.target.value;
+      renderAll();
+      showToast(`Switched view to ${currentRole}`);
+    };
+    document.getElementById('dateFilter').onchange = () => renderAll();
+    document.getElementById('clientFilter').onchange = () => renderAll();
+    document.getElementById('themeToggle').onclick = () => {
+      document.documentElement.classList.toggle('dark');
+    };
+    document.getElementById('exportPdfBtn').onclick = () => window.print();
+    document.getElementById('exportExcelBtn').onclick = () => {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.monthly), 'Monthly');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.clients), 'Clients');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.projects), 'Projects');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.marketingChannels), 'Marketing');
+      XLSX.writeFile(wb, 'parth_fintech_report.xlsx');
+      showToast('Excel report downloaded.');
+    };
+    document.getElementById('openSidebar').onclick = () => document.getElementById('sidebar').classList.remove('-translate-x-full');
+    document.getElementById('closeSidebar').onclick = () => document.getElementById('sidebar').classList.add('-translate-x-full');
+
+    renderAll();
+  </script>
+</body>
+</html>
